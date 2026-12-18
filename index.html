@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Workout Tracker</title>
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Workout Tracker">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+
+<style>
+:root{
+  --bg:#161616; --panel:#1f1f1f; --field:#101010;
+  --line:#3d3d3d; --line-soft:#2b2b2b;
+  --text:#f4f4f4; --muted:#a3a3a3;
+  --accent:#7cc4ff; --ok:#8fd18b; --warn:#e6c35c; --err:#ff7a7a;
+  --font:"Cascadia Mono",Consolas,"Lucida Console","Courier New",monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--bg);color-scheme:dark}
+body{
+  margin:0;background:var(--bg);color:var(--text);font:14px/1.5 var(--font);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+h1,h2{margin:0;font-weight:700}
+h1{font-size:16px}
+h2{font-size:14px;margin-bottom:8px}
+p{margin:0 0 8px}
+pre{margin:0 0 8px;white-space:pre-wrap;word-break:break-word;color:var(--muted)}
+.muted{color:var(--muted)}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+
+/* Buttons */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;
+  background:#272727;color:var(--text);border:1px solid var(--line);border-radius:2px;
+  font:inherit;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;
+}
+.btn:hover{background:#333}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:focus-visible,.btn:focus-within,input:focus-visible,textarea:focus-visible,summary:focus-visible,.scroll:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn.primary{border-color:var(--accent);color:var(--accent)}
+.btn.danger{border-color:var(--err);color:var(--err)}
+
+/* Full-page screens (setup / fatal / loading) */
+.screen{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;max-width:640px;margin:0 auto;padding:24px 16px}
+.screen h1{font-size:20px;margin-bottom:12px}
+.screen .row{margin:12px 0}
+.errbox{border:1px solid var(--err);color:var(--err);padding:10px 12px;margin:12px 0;width:100%}
+.errbox ul{margin:6px 0 0;padding-left:20px}
+details.sample{width:100%;margin-top:12px}
+details.sample summary,#settings>summary{cursor:pointer;min-height:40px;display:flex;align-items:center}
+
+/* App chrome */
+header{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 18px}
+#status{cursor:default}
+.st-saved{color:var(--ok)}
+.st-saving{color:var(--warn)}
+.st-error{color:var(--err);cursor:pointer;text-decoration:underline}
+nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+#week-label{flex:1 1 220px;text-align:center;min-width:0}
+#notice{padding:0 16px}
+.note{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;margin-top:10px;padding:8px 12px;border:1px solid var(--line)}
+.note.ok{border-color:var(--ok);color:var(--ok)}
+.note.err{border-color:var(--err);color:var(--err)}
+.note ul{margin:4px 0 0;padding-left:20px}
+.note button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;min-height:32px;min-width:32px}
+
+/* Table */
+main{padding:12px 16px}
+.scroll{overflow-x:auto;border:1px solid var(--line);-webkit-overflow-scrolling:touch}
+table{width:100%;min-width:780px;border-collapse:collapse}
+caption{position:absolute;left:-9999px}
+th,td{border:1px solid var(--line-soft);padding:4px 8px;text-align:left;vertical-align:top;font-weight:400}
+thead th{background:var(--panel);font-weight:700;border-bottom:1px solid var(--line);white-space:nowrap}
+tr.dayfirst>*{border-top:2px solid var(--line)}
+tr.exfirst>td:not(.setn):not(:nth-last-child(-n+3)){border-top-color:var(--line)}
+.daycell{background:var(--panel);white-space:nowrap;width:130px}
+.daycell.today{border-left:3px solid var(--accent)}
+.daycell .dname{font-weight:700}
+.daycell .ddate,.setn,.rest{color:var(--muted)}
+.daycell .tag{color:var(--accent)}
+.excell{min-width:160px;word-break:break-word}
+.setn{width:60px;white-space:nowrap;padding-top:10px}
+.rest{padding:10px 8px}
+.notecell{min-width:200px}
+input[type=text],textarea{
+  width:100%;min-height:38px;background:var(--field);color:var(--text);
+  border:1px solid var(--line);border-radius:2px;padding:6px 8px;font:inherit;
+}
+input.num{width:92px}
+textarea{resize:vertical;min-height:64px;height:100%}
+
+/* Settings */
+#settings{margin:0 16px 24px;border:1px solid var(--line);padding:0 12px}
+#settings[open]{padding-bottom:12px}
+.settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.settings-grid .row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+
+/* Modal */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.modal{background:var(--panel);border:1px solid var(--line);max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:16px}
+.modal h2{font-size:15px}
+.modal-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
+
+@media (max-width:700px){
+  input[type=text],textarea{font-size:16px}
+  header,nav,main{padding-left:10px;padding-right:10px}
+  #settings{margin-left:10px;margin-right:10px}
+}
+</style>
+</head>
+<body>
+
+<p id="loading" class="screen">Loading…</p>
+
+<!-- Fatal error (storage unavailable etc.) -->
+<div id="fatal" class="screen" hidden>
+  <h1>Không thể lưu dữ liệu</h1>
+  <div id="fatal-body"></div>
+</div>
+
+<!-- Setup screen: shown while no tasks.json is stored -->
+<div id="setup" class="screen" hidden>
+  <h1>Welcome to Workout Tracker</h1>
+  <p>Please upload your workout schedule.</p>
+  <div class="row">
+    <label class="btn primary" for="setup-file">Upload tasks.json</label>
+    <input id="setup-file" class="vh" type="file" accept=".json,application/json">
+  </div>
+  <div id="setup-error" role="alert"></div>
+  <details class="sample">
+    <summary>Định dạng tasks.json</summary>
+    <pre>{
+  "t2": [ { "bài": "Bench Press", "sets": 3 } ],
+  "t3": [ { "bài": "Squat", "sets": 4 } ],
+  "t4": [],
+  "t5": [],
+  "t6": [],
+  "t7": [],
+  "cn": []
+}</pre>
+    <p class="muted">t2…t7 là Thứ 2…Thứ 7, cn là Chủ nhật. Dùng [] cho ngày nghỉ.</p>
+  </details>
+</div>
+
+<!-- Main app -->
+<div id="app" hidden>
+  <header>
+    <h1>Workout Tracker</h1>
+    <div class="meta">
+      <span id="date"></span>
+      <span id="clock"></span>
+      <span id="status" role="status" aria-live="polite"></span>
+    </div>
+  </header>
+  <nav aria-label="Week navigation">
+    <button class="btn" id="prev">&lt; Previous Week</button>
+    <div id="week-label"></div>
+    <button class="btn" id="next">Next Week &gt;</button>
+    <button class="btn primary" id="today">Today</button>
+  </nav>
+  <div id="notice"></div>
+  <main>
+    <div class="scroll" id="table-wrap" tabindex="0"></div>
+  </main>
+
+  <details id="settings">
+    <summary>Settings</summary>
+    <div class="settings-grid">
+      <section>
+        <h2>Schedule (tasks.json)</h2>
+        <pre id="sched"></pre>
+        <div class="row">
+          <label class="btn" for="tasks-file">Import / Replace Schedule</label>
+          <input id="tasks-file" class="vh" type="file" accept=".json,application/json">
+          <button class="btn" id="apply-tasks" type="button">Replace Schedule for This Week</button>
+          <input id="week-tasks-file" class="vh" type="file" accept=".json,application/json">
+        </div>
+        <p class="muted">Import / Replace Schedule cập nhật lịch mẫu cho các tuần được tạo sau này. Những tuần đã tồn tại không thay đổi. Muốn thay lịch của tuần đang xem, hãy dùng Replace Schedule for This Week và chọn file tasks.json.</p>
+      </section>
+      <section>
+        <h2>Workout log (workout_log.json)</h2>
+        <div class="row">
+          <label class="btn" for="log-file">Import workout_log.json</label>
+          <input id="log-file" class="vh" type="file" accept=".json,application/json">
+          <button class="btn primary" id="export-log">Export workout_log.json</button>
+        </div>
+        <p id="last-export" class="muted"></p>
+      </section>
+      <section>
+        <h2>Storage</h2>
+        <pre id="storage-info"></pre>
+        <p class="muted">Dữ liệu nằm trong IndexedDB của trình duyệt, gắn với đường dẫn file và trình duyệt đang dùng. Nếu di chuyển/đổi tên file, đổi trình duyệt hoặc xoá dữ liệu duyệt web, dữ liệu có thể không còn hiển thị. Hãy Export định kỳ để sao lưu.</p>
+        <div class="row">
+          <button class="btn danger" id="reset-data" type="button">Reset all data</button>
+        </div>
+        <p class="muted">Xoá lịch mẫu, toàn bộ lịch sử tập luyện và thiết lập đã lưu trong trình duyệt. Không xoá file HTML hoặc các file JSON trên máy tính.</p>
+      </section>
+    </div>
+  </details>
+</div>
+
+<script>
+'use strict';
+(() => {
+
+/* =====================================================================
+   Constants & state
+   ===================================================================== */
+const DAYS = ['t2','t3','t4','t5','t6','t7','cn'];
+const DAY_LABEL = {t2:'Thứ 2',t3:'Thứ 3',t4:'Thứ 4',t5:'Thứ 5',t6:'Thứ 6',t7:'Thứ 7',cn:'Chủ nhật'};
+const WEEKDAY_FULL = ['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
+const DB_NAME = 'WorkoutDB';
+const DB_VERSION = 1;
+const MAX_SETS = 50;
+
+const S = {
+  db: null,
+  tasks: null,        // { t2:[{bài,sets}], ... }
+  weeks: [],          // sorted by start_date
+  viewStart: null,    // start_date of the week being viewed
+  todayISO: null,
+  ready: false,
+  rolling: false,
+  persisted: null,
+  lastExport: null
+};
+
+const $ = id => document.getElementById(id);
+
+class UserError extends Error {}
+
+/* Tiny DOM helper: builds elements with textContent only (no innerHTML => no injection from JSON data). */
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) {
+    if (c == null || c === false) continue;
+    e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  return e;
+}
+
+/* =====================================================================
+   Date helpers (all local time; dates handled as YYYY-MM-DD strings)
+   ===================================================================== */
+const pad = n => String(n).padStart(2, '0');
+const toISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function parseISO(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof s === 'string' ? s : '');
+  if (!m) return null;
+  const d = new Date(+m[1], +m[2] - 1, +m[3], 12);   // noon avoids DST edge cases
+  return toISO(d) === s ? d : null;
+}
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
+const mondayOf = d => addDays(d, -((d.getDay() + 6) % 7));   // Monday on/before d
+const fmtDM = iso => { const [, m, d] = iso.split('-'); return `${d}/${m}`; };
+const fmtDMY = iso => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };
+const currentMonday = () => toISO(mondayOf(new Date()));
+
+/* =====================================================================
+   IndexedDB layer
+   ===================================================================== */
+function openDB() {
+  return new Promise((resolve, reject) => {
+    let req;
+    const timer = setTimeout(() => reject(new Error('Hết thời gian chờ khi mở IndexedDB.')), 8000);
+    try { req = indexedDB.open(DB_NAME, DB_VERSION); }
+    catch (e) { clearTimeout(timer); reject(e); return; }
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      if (!d.objectStoreNames.contains('settings'))    d.createObjectStore('settings',    { keyPath: 'key' });
+      if (!d.objectStoreNames.contains('tasks'))       d.createObjectStore('tasks',       { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('workout_log')) d.createObjectStore('workout_log', { keyPath: 'start_date' });
+    };
+    req.onsuccess = () => { clearTimeout(timer); resolve(req.result); };
+    req.onerror   = () => { clearTimeout(timer); reject(req.error || new Error('Không mở được IndexedDB.')); };
+    req.onblocked = () => { clearTimeout(timer); reject(new Error('IndexedDB bị chặn bởi tab khác. Hãy đóng các tab Workout Tracker khác.')); };
+  });
+}
+
+/* Runs fn inside one transaction. fn may return a request, an array of requests or a plain value;
+   the promise resolves only when the transaction has COMPLETED (data durably committed). */
+function run(names, mode, fn) {
+  return new Promise((resolve, reject) => {
+    let out;
+    let t;
+    try { t = S.db.transaction(names, mode); } catch (e) { reject(e); return; }
+    const val = o => (typeof IDBRequest !== 'undefined' && o instanceof IDBRequest) ? o.result : o;
+    t.oncomplete = () => resolve(Array.isArray(out) ? out.map(val) : val(out));
+    t.onabort = () => reject(t.error || new Error('Giao dịch IndexedDB bị huỷ.'));
+    try { out = fn(...names.map(n => t.objectStore(n))); }
+    catch (e) { try { t.abort(); } catch (_) {} reject(e); }
+  });
+}
+
+/* Write a probe and read it back, so we never silently run without durable storage. */
+async function selfTest() {
+  const token = 'probe-' + Math.random().toString(36).slice(2);
+  await run(['settings'], 'readwrite', s => s.put({ key: 'probe', value: token }));
+  const back = await run(['settings'], 'readonly', s => s.get('probe'));
+  if (!back || back.value !== token) throw new Error('Ghi rồi đọc lại IndexedDB không khớp.');
+}
+
+const listWeeks = async () =>
+  (await run(['workout_log'], 'readonly', s => s.getAll())).sort((a, b) => a.start_date < b.start_date ? -1 : 1);
+
+const putWeeks = weeks => run(['workout_log'], 'readwrite', s => { weeks.forEach(w => s.put(w)); });
+
+/* add() fails with ConstraintError if the week already exists => never creates duplicates or overwrites. */
+function addWeek(wk) {
+  return new Promise((resolve, reject) => {
+    let added = true, t;
+    try { t = S.db.transaction(['workout_log', 'settings'], 'readwrite'); } catch (e) { reject(e); return; }
+    t.oncomplete = () => resolve(added);
+    t.onabort = () => reject(t.error || new Error('Giao dịch IndexedDB bị huỷ.'));
+    const r = t.objectStore('workout_log').add(wk);
+    r.onerror = ev => { if (r.error && r.error.name === 'ConstraintError') { added = false; ev.preventDefault(); } };
+    t.objectStore('settings').put({ key: 'last_week_created', value: wk.start_date, at: new Date().toISOString() });
+  });
+}
+
+const saveTasks = data => run(['tasks', 'settings'], 'readwrite', (t, s) => {
+  const at = new Date().toISOString();
+  t.put({ id: 'current', data, imported_at: at });
+  s.put({ key: 'tasks_info', value: 'imported', at });
+});
+
+/* =====================================================================
+   Validation
+   ===================================================================== */
+/* Property lookup tolerant of Unicode normalisation (NFC/NFD) in keys such as "bài". */
+function pick(o, name) {
+  if (name in o) return o[name];
+  for (const k of Object.keys(o)) if (k.normalize('NFC') === name) return o[k];
+  return undefined;
+}
+const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+function validateTasks(raw) {
+  if (!isObj(raw)) return { errors: ['Gốc của file phải là một object có các khoá t2, t3, t4, t5, t6, t7, cn.'] };
+  const errs = [], out = {};
+  for (const k of DAYS) {
+    const arr = raw[k];
+    if (arr === undefined) { errs.push(`Thiếu ngày "${k}" (dùng mảng rỗng [] cho ngày nghỉ).`); continue; }
+    if (!Array.isArray(arr)) { errs.push(`"${k}" phải là một mảng.`); continue; }
+    out[k] = [];
+    arr.forEach((it, i) => {
+      const where = `${k}[${i}]`;
+      if (!isObj(it)) { errs.push(`${where}: phải là object có "bài" và "sets".`); return; }
+      const name = pick(it, 'bài'), sets = it.sets;
+      let ok = true;
+      if (typeof name !== 'string' || !name.trim()) { errs.push(`${where}: "bài" phải là chuỗi không rỗng.`); ok = false; }
+      if (!Number.isInteger(sets) || sets < 1 || sets > MAX_SETS) {
+        errs.push(`${where}: "sets" phải là số nguyên từ 1 đến ${MAX_SETS} (nhận được: ${JSON.stringify(sets)}).`); ok = false;
+      }
+      if (ok) out[k].push({ bài: name.trim(), sets });
+    });
+  }
+  const extra = Object.keys(raw).filter(k => !DAYS.includes(k));
+  if (extra.length) errs.push(`Khoá không hợp lệ: ${extra.join(', ')}. Chỉ chấp nhận t2, t3, t4, t5, t6, t7, cn.`);
+  return errs.length ? { errors: errs } : { data: out };
+}
+
+function validateLog(raw) {
+  const errs = [];
+  const add = m => { if (errs.length < 40) errs.push(m); };
+  if (!isObj(raw) || !Array.isArray(raw.weeks)) return { errors: ['Gốc của file phải có mảng "weeks".'] };
+  const weeks = [], seen = new Set();
+  raw.weeks.forEach((w, wi) => {
+    const p = `weeks[${wi}]`;
+    if (!isObj(w)) { add(`${p}: không phải object.`); return; }
+    const num = pick(w, 'tuần');
+    if (!Number.isInteger(num) || num < 1) add(`${p}: "tuần" phải là số nguyên ≥ 1.`);
+    const sd = parseISO(w.start_date);
+    if (!sd) { add(`${p}: "start_date" không hợp lệ (cần YYYY-MM-DD).`); return; }
+    if (sd.getDay() !== 1) add(`${p}: start_date ${w.start_date} không phải thứ 2.`);
+    if (seen.has(w.start_date)) add(`${p}: trùng tuần bắt đầu ${w.start_date}.`);
+    seen.add(w.start_date);
+    if (!isObj(w.days)) { add(`${p}: thiếu "days".`); return; }
+    const days = {};
+    DAYS.forEach((k, i) => {
+      const dp = `${p}.days.${k}`, d = w.days[k], expect = toISO(addDays(sd, i));
+      if (!isObj(d)) { add(`${dp}: thiếu ngày (ngày nghỉ vẫn cần "exercises": []).`); return; }
+      if (d.date !== expect) add(`${dp}: "date" phải là ${expect}.`);
+      if (!Array.isArray(d.exercises)) { add(`${dp}: "exercises" phải là mảng.`); return; }
+      const exs = [];
+      d.exercises.forEach((e, ei) => {
+        const ep = `${dp}.exercises[${ei}]`;
+        if (!isObj(e)) { add(`${ep}: không phải object.`); return; }
+        const name = pick(e, 'bài'), note = pick(e, 'ghi_chú');
+        if (typeof name !== 'string' || !name.trim()) add(`${ep}: thiếu "bài".`);
+        if (note != null && typeof note !== 'string') add(`${ep}: "ghi_chú" phải là chuỗi.`);
+        if (!Array.isArray(e.sets) || e.sets.length < 1 || e.sets.length > MAX_SETS) {
+          add(`${ep}: "sets" phải là mảng 1–${MAX_SETS} phần tử.`); return;
+        }
+        const sets = [];
+        e.sets.forEach((s, si) => {
+          const sp = `${ep}.sets[${si}]`;
+          if (!isObj(s)) { add(`${sp}: không phải object.`); return; }
+          const okW = s.weight == null || (typeof s.weight === 'number' && isFinite(s.weight) && s.weight >= 0);
+          const okR = s.reps == null || (Number.isInteger(s.reps) && s.reps >= 0);
+          if (!okW) add(`${sp}: "weight" phải là số ≥ 0 hoặc null.`);
+          if (!okR) add(`${sp}: "reps" phải là số nguyên ≥ 0 hoặc null.`);
+          sets.push({ weight: s.weight ?? null, reps: s.reps ?? null });
+        });
+        exs.push({ bài: typeof name === 'string' ? name.trim() : '', sets, ghi_chú: typeof note === 'string' ? note : '' });
+      });
+      days[k] = { date: expect, exercises: exs };
+    });
+    weeks.push({ tuần: num, start_date: w.start_date, end_date: toISO(addDays(sd, 6)), days });
+  });
+  return errs.length ? { errors: errs } : { data: weeks };
+}
+
+/* =====================================================================
+   UI helpers: notices, dialogs, file reading
+   ===================================================================== */
+function errorList(title, list) {
+  const shown = list.slice(0, 8);
+  const more = list.length - shown.length;
+  return h('div', null, h('strong', null, title), h('ul', null, shown.map(m => h('li', null, m)), more > 0 && h('li', null, `…và ${more} lỗi khác.`)));
+}
+
+function notify(content, kind) {
+  const box = $('notice');
+  box.replaceChildren(h('div', { class: 'note ' + (kind || 'ok'), role: kind === 'err' ? 'alert' : 'status' },
+    h('div', null, content),
+    h('button', { 'aria-label': 'Đóng', onclick: () => box.replaceChildren() }, '×')));
+}
+
+function dialog({ title, body, buttons }) {
+  return new Promise(resolve => {
+    const prev = document.activeElement;
+    const cancelBtn = buttons.find(b => b.cancel);
+    const ov = h('div', { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
+    function close(v) {
+      document.removeEventListener('keydown', onKey);
+      ov.remove();
+      if (prev && prev.focus) prev.focus();
+      resolve(v);
+    }
+    function onKey(e) { if (e.key === 'Escape') close(cancelBtn ? cancelBtn.value : null); }
+    const els = buttons.map(b => h('button', { class: 'btn ' + (b.cls || ''), onclick: () => close(b.value) }, b.label));
+    ov.append(h('div', { class: 'modal' },
+      h('h2', null, title),
+      [].concat(body).map(t => typeof t === 'string' ? h('p', null, t) : t),
+      h('div', { class: 'modal-actions' }, els)));
+    document.body.append(ov);
+    document.addEventListener('keydown', onKey);
+    (els[buttons.indexOf(cancelBtn)] || els[0]).focus();
+  });
+}
+
+function readJSON(file) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onerror = () => reject(new UserError('Không đọc được file.'));
+    fr.onload = () => {
+      try { resolve(JSON.parse(String(fr.result).replace(/^\uFEFF/, ''))); }
+      catch (e) { reject(new UserError('File không phải JSON hợp lệ: ' + e.message)); }
+    };
+    fr.readAsText(file);
+  });
+}
+
+/* =====================================================================
+   Save pipeline: debounce -> single IndexedDB transaction -> "Saved" only after commit
+   ===================================================================== */
+const Save = { dirty: new Set(), timer: null, chain: Promise.resolve(), busy: 0 };
+
+function setStatus(kind, msg) {
+  const el = $('status');
+  el.className = 'st-' + kind;
+  if (kind === 'saving') el.textContent = 'Saving…';
+  else if (kind === 'saved') { const n = new Date(); el.textContent = `Saved ${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`; }
+  else el.textContent = `Error: ${msg} (bấm để thử lại)`;
+}
+
+function touch(wk) {
+  Save.dirty.add(wk.start_date);
+  setStatus('saving');
+  clearTimeout(Save.timer);
+  Save.timer = setTimeout(flush, 400);
+}
+
+function flush() {
+  clearTimeout(Save.timer);
+  Save.busy++;
+  Save.chain = Save.chain.then(doFlush).finally(() => { Save.busy--; });
+  return Save.chain;
+}
+
+async function doFlush() {
+  if (!Save.dirty.size) return;
+  const keys = [...Save.dirty];
+  Save.dirty.clear();
+  const recs = keys.map(k => S.weeks.find(w => w.start_date === k)).filter(Boolean);
+  setStatus('saving');
+  try { await putWeeks(recs); }
+  catch (e) {
+    keys.forEach(k => Save.dirty.add(k));          // keep dirty so a retry re-sends it
+    setStatus('error', (e && e.name === 'QuotaExceededError') ? 'hết dung lượng lưu trữ' : (e && e.message) || 'không ghi được');
+    return;
+  }
+  if (!Save.dirty.size) setStatus('saved');
+}
+
+window.addEventListener('beforeunload', e => {
+  if (Save.dirty.size || Save.busy) { flush(); e.preventDefault(); e.returnValue = ''; }
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && Save.dirty.size) flush(); });
+window.addEventListener('pagehide', () => { if (Save.dirty.size) flush(); });
+
+/* =====================================================================
+   Week model
+   ===================================================================== */
+const newExercise = t => ({ bài: t.bài, sets: Array.from({ length: t.sets }, () => ({ weight: null, reps: null })), ghi_chú: '' });
+
+function buildWeek(startISO, number, tasks) {
+  const start = parseISO(startISO), days = {};
+  DAYS.forEach((k, i) => {
+    days[k] = { date: toISO(addDays(start, i)), exercises: (tasks[k] || []).map(newExercise) };  // rest day => []
+  });
+  return { tuần: number, start_date: startISO, end_date: toISO(addDays(start, 6)), days };
+}
+
+/* Creates the week containing today if (and only if) it does not exist yet. */
+async function ensureCurrentWeek() {
+  const start = currentMonday();
+  if (S.weeks.some(w => w.start_date === start)) return;
+  const num = S.weeks.reduce((m, w) => Math.max(m, w.tuần), 0) + 1;
+  const wk = buildWeek(start, num, S.tasks);
+  const added = await addWeek(wk);
+  if (added) { S.weeks.push(wk); S.weeks.sort((a, b) => a.start_date < b.start_date ? -1 : 1); }
+  else S.weeks = await listWeeks();               // another tab created it first
+}
+
+const curWeek = () => S.weeks.find(w => w.start_date === S.viewStart);
+
+/* =====================================================================
+   Rendering
+   ===================================================================== */
+function renderHeader() {
+  const now = new Date();
+  $('date').textContent = `${WEEKDAY_FULL[now.getDay()]}, ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
+  $('clock').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+}
+
+function renderNav() {
+  const wk = curWeek(), i = S.weeks.indexOf(wk);
+  $('prev').disabled = i <= 0;
+  $('next').disabled = i < 0 || i >= S.weeks.length - 1;
+  $('today').disabled = S.viewStart === currentMonday();
+  $('week-label').textContent = wk
+    ? `Tuần ${wk.tuần}: ${fmtDMY(wk.start_date)} – ${fmtDMY(wk.end_date)}${wk.start_date === currentMonday() ? ' (current)' : ''}`
+    : '';
+}
+
+function weightInput(wk, set, ex, si) {
+  const el = h('input', {
+    type: 'text', inputmode: 'decimal', autocomplete: 'off', class: 'num', placeholder: 'kg',
+    'aria-label': `${ex.bài}, set ${si + 1}, weight (kg)`, value: set.weight == null ? '' : String(set.weight)
+  });
+  el.addEventListener('input', () => {
+    let s = el.value.replace(',', '.').replace(/[^0-9.]/g, '');
+    const i = s.indexOf('.');
+    if (i >= 0) s = s.slice(0, i + 1) + s.slice(i + 1).replace(/\./g, '');
+    s = s.slice(0, 8);
+    if (s !== el.value) el.value = s;
+    const n = (s === '' || s === '.') ? null : parseFloat(s);
+    set.weight = Number.isFinite(n) ? n : null;
+    touch(wk);
+  });
+  el.addEventListener('change', () => { el.value = set.weight == null ? '' : String(set.weight); flush(); });
+  return el;
+}
+
+function repsInput(wk, set, ex, si) {
+  const el = h('input', {
+    type: 'text', inputmode: 'numeric', autocomplete: 'off', class: 'num', placeholder: 'reps',
+    'aria-label': `${ex.bài}, set ${si + 1}, reps`, value: set.reps == null ? '' : String(set.reps)
+  });
+  el.addEventListener('input', () => {
+    const s = el.value.replace(/\D/g, '').slice(0, 4);
+    if (s !== el.value) el.value = s;
+    set.reps = s === '' ? null : parseInt(s, 10);
+    touch(wk);
+  });
+  el.addEventListener('change', () => { el.value = set.reps == null ? '' : String(set.reps); flush(); });
+  return el;
+}
+
+function noteInput(wk, ex) {
+  const el = h('textarea', { rows: '2', 'aria-label': `${ex.bài}, ghi chú`, placeholder: 'Ghi chú' });
+  el.value = ex.ghi_chú || '';
+  el.addEventListener('input', () => { ex.ghi_chú = el.value; touch(wk); });
+  el.addEventListener('change', flush);
+  return el;
+}
+
+function renderTable() {
+  const wk = curWeek(), wrap = $('table-wrap');
+  wrap.replaceChildren();
+  if (!wk) return;
+  const tbody = h('tbody');
+  DAYS.forEach(k => {
+    const day = wk.days[k], exs = day.exercises;
+    const total = exs.reduce((n, e) => n + e.sets.length, 0);
+    const isToday = day.date === S.todayISO;
+    const dayCell = () => h('th', { class: 'daycell' + (isToday ? ' today' : ''), scope: 'row', rowspan: Math.max(total, 1) },
+      h('div', { class: 'dname' }, DAY_LABEL[k]), h('div', { class: 'ddate' }, fmtDMY(day.date)), isToday && h('div', { class: 'tag' }, 'today'));
+    if (!exs.length) {
+      tbody.append(h('tr', { class: 'dayfirst' }, dayCell(), h('td', { colspan: 5, class: 'rest' }, 'Rest Day')));
+      return;
+    }
+    let firstOfDay = true;
+    exs.forEach(ex => {
+      const n = ex.sets.length;
+      ex.sets.forEach((set, si) => {
+        const tr = h('tr', { class: (firstOfDay ? 'dayfirst ' : '') + (si === 0 ? 'exfirst' : '') });
+        if (firstOfDay) { tr.append(dayCell()); firstOfDay = false; }
+        if (si === 0) tr.append(h('td', { class: 'excell', rowspan: n }, ex.bài));
+        tr.append(
+          h('td', { class: 'setn' }, `${si + 1}/${n}`),
+          h('td', null, weightInput(wk, set, ex, si)),
+          h('td', null, repsInput(wk, set, ex, si)));
+        if (si === 0) tr.append(h('td', { class: 'notecell', rowspan: n }, noteInput(wk, ex)));
+        tbody.append(tr);
+      });
+    });
+  });
+  wrap.append(h('table', null,
+    h('caption', null, 'Workout table'),
+    h('thead', null, h('tr', null, ['Thứ, ngày', 'Bài tập', 'Sets', 'Weight (kg)', 'Reps', 'Ghi chú'].map(t => h('th', { scope: 'col' }, t)))),
+    tbody));
+}
+
+async function renderSettings() {
+  const lines = DAYS.map(k => {
+    const list = (S.tasks && S.tasks[k]) || [];
+    return `${DAY_LABEL[k].padEnd(8)}: ${list.length ? list.map(t => `${t.bài} ×${t.sets}`).join(', ') : 'Rest Day'}`;
+  });
+  $('sched').textContent = lines.join('\n');
+  $('last-export').textContent = S.lastExport ? `Lần export gần nhất: ${S.lastExport}` : 'Chưa export lần nào.';
+  let persisted = 'không rõ';
+  try { if (navigator.storage && navigator.storage.persisted) persisted = (await navigator.storage.persisted()) ? 'đã được cấp' : 'chưa được cấp (trình duyệt có thể dọn khi thiếu dung lượng)'; } catch (_) {}
+  $('storage-info').textContent =
+    `Database : ${DB_NAME} (IndexedDB)\nSố tuần   : ${S.weeks.length}\nPersistent: ${persisted}\nĐịa chỉ   : ${location.href}`;
+}
+
+function renderAll() {
+  renderHeader();
+  renderNav();
+  renderTable();
+  renderSettings();
+}
+
+/* =====================================================================
+   Navigation
+   ===================================================================== */
+function go(delta) {
+  const j = S.weeks.indexOf(curWeek()) + delta;
+  if (j < 0 || j >= S.weeks.length) return;        // never creates weeks
+  S.viewStart = S.weeks[j].start_date;
+  flush();
+  renderAll();
+}
+
+async function goToday() {
+  try { await ensureCurrentWeek(); }
+  catch (e) { notify('Không tạo được tuần hiện tại: ' + e.message, 'err'); return; }
+  S.viewStart = currentMonday();
+  renderAll();
+}
+
+/* =====================================================================
+   Reset all app data
+   ===================================================================== */
+async function resetAllData() {
+  const answer = await dialog({
+    title: 'Xoá toàn bộ dữ liệu?',
+    body: [
+      'Thao tác này sẽ xoá lịch tập tasks.json đã import, toàn bộ lịch sử workout_log.json và các thiết lập đang lưu trong trình duyệt.',
+      'Dữ liệu đã xoá không thể khôi phục. Hãy Export workout_log.json trước nếu muốn giữ bản sao lưu.'
+    ],
+    buttons: [
+      { label: 'Huỷ', value: null, cancel: true },
+      { label: 'Xoá toàn bộ dữ liệu', value: 'reset', cls: 'danger' }
+    ]
+  });
+  if (answer !== 'reset') return;
+
+  try {
+    // Stop any pending debounce save and wait for the save queue to settle.
+    clearTimeout(Save.timer);
+    await Save.chain;
+    if (Save.busy) await Save.chain;
+    Save.dirty.clear();
+
+    // Clear all app stores atomically so no partial reset is left behind.
+    await run(['settings', 'tasks', 'workout_log'], 'readwrite', (settings, tasks, logs) => {
+      settings.clear();
+      tasks.clear();
+      logs.clear();
+    });
+
+    S.tasks = null;
+    S.weeks = [];
+    S.viewStart = null;
+    S.lastExport = null;
+    S.ready = false;
+    $('setup-error').replaceChildren(
+      h('div', { class: 'note ok', role: 'status' },
+        'Đã xoá toàn bộ dữ liệu. Hãy upload tasks.json mới để bắt đầu lại.')
+    );
+    showScreen('setup');
+  } catch (e) {
+    notify('Không thể xoá dữ liệu: ' + ((e && e.message) || e), 'err');
+  }
+}
+
+/* =====================================================================
+   Settings actions
+   ===================================================================== */
+async function importTasks(file) {
+  try {
+    const v = validateTasks(await readJSON(file));
+    if (v.errors) { notify(errorList('tasks.json không hợp lệ — lịch tập hiện tại không bị thay đổi:', v.errors), 'err'); return; }
+    const exCount = DAYS.reduce((n, k) => n + v.data[k].length, 0);
+    const dayCount = DAYS.filter(k => v.data[k].length).length;
+    const r = await dialog({
+      title: 'Replace tasks.json?',
+      body: [`Lịch mới có ${exCount} bài tập trong ${dayCount} ngày tập.`,
+             'Lịch mẫu mới sẽ được dùng cho các tuần được tạo sau này. Những tuần đã tồn tại không thay đổi. Muốn thay lịch của tuần đang xem, hãy dùng “Replace Schedule for This Week” và chọn file tasks.json.'],
+      buttons: [{ label: 'Cancel', value: null, cancel: true }, { label: 'Replace', value: 'ok', cls: 'primary' }]
+    });
+    if (r !== 'ok') return;
+    await saveTasks(v.data);
+    S.tasks = v.data;
+    renderSettings();
+    notify('Đã thay lịch tập.', 'ok');
+  } catch (e) { notify(e.message, 'err'); }
+}
+
+/* Rebuild one day from the schedule, keeping data of exercises with the same name. */
+function rebuildDay(oldExs, tasks) {
+  const pool = oldExs.slice();
+  const filled = s => s.weight != null || s.reps != null;
+  let lost = 0;
+  const exercises = tasks.map(t => {
+    const i = pool.findIndex(e => e.bài === t.bài);
+    const old = i >= 0 ? pool.splice(i, 1)[0] : null;
+    if (old) lost += old.sets.slice(t.sets).filter(filled).length;
+    return {
+      bài: t.bài,
+      sets: Array.from({ length: t.sets }, (_, k) => old && old.sets[k] ? { weight: old.sets[k].weight, reps: old.sets[k].reps } : { weight: null, reps: null }),
+      ghi_chú: old ? old.ghi_chú : ''
+    };
+  });
+  pool.forEach(e => { lost += e.sets.filter(filled).length + (e.ghi_chú ? 1 : 0); });
+  return { exercises, lost };
+}
+
+async function replaceScheduleForWeek(file) {
+  const wk = curWeek();
+  if (!wk) { notify('Không tìm thấy tuần đang xem.', 'err'); return; }
+
+  try {
+    const v = validateTasks(await readJSON(file));
+    if (v.errors) {
+      notify(errorList('tasks.json không hợp lệ — lịch hiện tại không bị thay đổi:', v.errors), 'err');
+      return;
+    }
+
+    let lost = 0;
+    const next = {};
+    DAYS.forEach(k => {
+      const r = rebuildDay(wk.days[k].exercises, v.data[k]);
+      next[k] = r.exercises;
+      lost += r.lost;
+    });
+
+    const exCount = DAYS.reduce((n, k) => n + v.data[k].length, 0);
+    const dayCount = DAYS.filter(k => v.data[k].length).length;
+    const answer = await dialog({
+      title: 'Replace Schedule for This Week?',
+      body: [
+        `File được chọn: ${file.name}`,
+        `Lịch mới có ${exCount} bài tập trong ${dayCount} ngày tập.`,
+        `Tuần ${wk.tuần} (${fmtDM(wk.start_date)} – ${fmtDM(wk.end_date)}) sẽ được dựng lại theo file này.`,
+        'Bài tập trùng tên sẽ giữ nguyên Weight, Reps và ghi chú. Bài mới sẽ có các Set trống.',
+        lost
+          ? `Cảnh báo: ${lost} mục dữ liệu (set hoặc ghi chú) thuộc bài/set không còn trong lịch mới sẽ bị xoá.`
+          : 'Không phát hiện dữ liệu tập luyện nào bị mất.'
+      ],
+      buttons: [
+        { label: 'Cancel', value: null, cancel: true },
+        { label: 'Replace This Week', value: 'ok', cls: lost ? 'danger' : 'primary' }
+      ]
+    });
+    if (answer !== 'ok') return;
+
+    // Save the selected schedule as the new default, then apply that same data to this week.
+    await saveTasks(v.data);
+    S.tasks = v.data;
+    DAYS.forEach(k => { wk.days[k].exercises = next[k]; });
+    touch(wk);
+    await flush();
+    renderAll();
+    notify(`Đã cập nhật lịch mẫu và thay lịch tuần ${wk.tuần} bằng ${file.name}.`, 'ok');
+  } catch (e) {
+    notify('Không thể thay lịch tuần: ' + ((e && e.message) || e), 'err');
+  }
+}
+
+async function exportLog() {
+  try {
+    await flush();
+    let weeks;
+    if (Save.dirty.size) {   // last save failed: DB is stale
+      const r = await dialog({
+        title: 'Dữ liệu chưa được lưu',
+        body: ['Một số thay đổi chưa ghi được vào IndexedDB nên bản trong database đã cũ hơn bản đang hiển thị.', 'Xuất bản đang hiển thị trên màn hình?'],
+        buttons: [{ label: 'Cancel', value: null, cancel: true }, { label: 'Export current view', value: 'mem', cls: 'primary' }]
+      });
+      if (r !== 'mem') return;
+      weeks = S.weeks;
+    } else weeks = await listWeeks();               // always read the latest from IndexedDB
+    const payload = { version: 1, exported_at: new Date().toISOString(), weeks };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = h('a', { href: url, download: 'workout_log.json' });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+    const stamp = `${toISO(new Date())} ${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`;
+    await run(['settings'], 'readwrite', s => s.put({ key: 'last_export', value: stamp }));
+    S.lastExport = stamp;
+    renderSettings();
+    notify(`Đã xuất ${weeks.length} tuần ra workout_log.json.`, 'ok');
+  } catch (e) { notify('Export thất bại: ' + e.message, 'err'); }
+}
+
+async function importLog(file) {
+  try {
+    const v = validateLog(await readJSON(file));
+    if (v.errors) { notify(errorList('workout_log.json không hợp lệ — dữ liệu hiện tại không bị thay đổi:', v.errors), 'err'); return; }
+    const inc = v.data.slice().sort((a, b) => a.start_date < b.start_date ? -1 : 1);
+    await flush();
+    const range = inc.length ? `${fmtDMY(inc[0].start_date)} – ${fmtDMY(inc[inc.length - 1].end_date)}` : '(trống)';
+    const choice = await dialog({
+      title: 'Import workout_log.json',
+      body: [`File chứa ${inc.length} tuần (${range}). Hiện có ${S.weeks.length} tuần trong ứng dụng.`,
+             'Merge: thêm các tuần chưa có, giữ nguyên tuần đã có (tuần trùng ngày bắt đầu không bị ghi đè). Nếu số tuần bị trùng, các tuần được đánh số lại theo thứ tự thời gian.',
+             'Replace: xoá toàn bộ lịch sử hiện tại và thay bằng nội dung file. Nên Export bản sao lưu trước.'],
+      buttons: [{ label: 'Cancel', value: null, cancel: true }, { label: 'Merge', value: 'merge', cls: 'primary' }, { label: 'Replace all', value: 'replace', cls: 'danger' }]
+    });
+    if (!choice) return;
+    if (choice === 'replace') {
+      const ok = await dialog({
+        title: 'Replace toàn bộ lịch sử?',
+        body: [`${S.weeks.length} tuần hiện tại sẽ bị xoá và thay bằng ${inc.length} tuần từ file. Không thể hoàn tác.`],
+        buttons: [{ label: 'Cancel', value: null, cancel: true }, { label: 'Replace all', value: 'ok', cls: 'danger' }]
+      });
+      if (ok !== 'ok') return;
+      await run(['workout_log'], 'readwrite', s => { s.clear(); inc.forEach(w => s.put(w)); });   // atomic
+      S.weeks = await listWeeks();
+      notify(`Đã thay thế bằng ${inc.length} tuần từ file.`, 'ok');
+    } else {
+      const have = new Set(S.weeks.map(w => w.start_date));
+      const added = inc.filter(w => !have.has(w.start_date));
+      const skipped = inc.length - added.length;
+      const all = S.weeks.concat(added).sort((a, b) => a.start_date < b.start_date ? -1 : 1);
+      const clash = all.some((w, i) => i > 0 && w.tuần <= all[i - 1].tuần);
+      let toWrite = added;
+      if (clash) { all.forEach((w, i) => { w.tuần = i + 1; }); toWrite = all; }
+      if (toWrite.length) await putWeeks(toWrite);
+      S.weeks = await listWeeks();
+      notify(`Merge xong: thêm ${added.length} tuần, bỏ qua ${skipped} tuần đã có${clash ? '; đã đánh số lại tuần theo thứ tự thời gian' : ''}.`, 'ok');
+    }
+    await ensureCurrentWeek();
+    S.viewStart = currentMonday();
+    renderAll();
+  } catch (e) { notify('Import thất bại: ' + e.message, 'err'); }
+}
+
+/* =====================================================================
+   Clock & day rollover
+   ===================================================================== */
+async function tick() {
+  renderHeader();
+  if (!S.ready || S.rolling) return;
+  const iso = toISO(new Date());
+  if (iso === S.todayISO) return;
+  S.rolling = true;
+  try {
+    const wasCurrent = S.viewStart === toISO(mondayOf(parseISO(S.todayISO)));
+    S.todayISO = iso;
+    await ensureCurrentWeek();                      // new week only when the real date enters it
+    if (wasCurrent) S.viewStart = currentMonday();
+    renderAll();
+  } catch (e) { notify('Không tạo được tuần mới: ' + e.message, 'err'); }
+  finally { S.rolling = false; }
+}
+
+/* =====================================================================
+   Screens & startup
+   ===================================================================== */
+function showScreen(name) {
+  for (const id of ['loading', 'fatal', 'setup', 'app']) $(id).hidden = id !== name;
+}
+
+function fatal(e) {
+  const detail = (e && (e.message || e.name)) || String(e);
+  $('fatal-body').replaceChildren(
+    h('div', { class: 'errbox' }, 'Lỗi: ' + detail),
+    h('p', null, `Trình duyệt không hỗ trợ hoặc đang từ chối lưu trữ IndexedDB (giao thức hiện tại: ${location.protocol}). Có thể do chế độ riêng tư, chặn lưu trữ trang web, hoặc giới hạn của file:// ở trình duyệt này.`),
+    h('p', null, 'Ứng dụng không chuyển sang cách lưu tạm thời để tránh mất dữ liệu mà không báo. Hãy mở bằng Chrome, Edge hoặc Firefox bản máy tính (tắt chế độ riêng tư), hoặc phục vụ file qua http://localhost.'));
+  showScreen('fatal');
+}
+
+async function startApp() {
+  S.todayISO = toISO(new Date());
+  S.weeks = await listWeeks();                      // existing history is read, never re-initialised
+  await ensureCurrentWeek();                        // creates week 1 on first run, or a new week if needed
+  const le = await run(['settings'], 'readonly', s => s.get('last_export'));
+  S.lastExport = le ? le.value : null;
+  S.viewStart = currentMonday();
+  S.ready = true;
+  showScreen('app');
+  setStatus('saved');
+  renderAll();
+}
+
+async function onSetupFile(file) {
+  const box = $('setup-error');
+  box.replaceChildren();
+  try {
+    const v = validateTasks(await readJSON(file));
+    if (v.errors) { box.replaceChildren(h('div', { class: 'errbox' }, errorList('tasks.json không hợp lệ. Hãy sửa file và upload lại:', v.errors))); return; }
+    await saveTasks(v.data);
+    S.tasks = v.data;
+    await startApp();
+  } catch (e) {
+    if (e instanceof UserError) box.replaceChildren(h('div', { class: 'errbox' }, e.message));
+    else fatal(e);
+  }
+}
+
+function wire() {
+  const fileHandler = fn => ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) fn(f); };
+  $('setup-file').addEventListener('change', fileHandler(onSetupFile));
+  $('tasks-file').addEventListener('change', fileHandler(importTasks));
+  $('week-tasks-file').addEventListener('change', fileHandler(replaceScheduleForWeek));
+  $('apply-tasks').addEventListener('click', () => $('week-tasks-file').click());
+  $('log-file').addEventListener('change', fileHandler(importLog));
+  $('prev').addEventListener('click', () => go(-1));
+  $('next').addEventListener('click', () => go(1));
+  $('today').addEventListener('click', goToday);
+  $('export-log').addEventListener('click', exportLog);
+  $('reset-data').addEventListener('click', resetAllData);
+  $('status').addEventListener('click', () => { if ($('status').classList.contains('st-error')) flush(); });
+}
+
+async function init() {
+  wire();
+  renderHeader();
+  setInterval(tick, 1000);
+  try {
+    if (!window.indexedDB) throw new Error('Trình duyệt không có IndexedDB.');
+    S.db = await openDB();
+    S.db.onversionchange = () => { S.db.close(); notify('Cơ sở dữ liệu được nâng cấp ở tab khác. Hãy tải lại trang.', 'err'); };
+    await selfTest();
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(p => { S.persisted = p; }).catch(() => {}); } catch (_) {}
+  } catch (e) { fatal(e); return; }
+
+  try {
+    const t = await run(['tasks'], 'readonly', s => s.get('current'));
+    if (!t || !t.data || validateTasks(t.data).errors) { showScreen('setup'); return; }   // no (or corrupt) schedule => Setup Screen
+    S.tasks = t.data;
+    await startApp();
+  } catch (e) { fatal(e); }
+}
+
+init();
+})();
+</script>
+</body>
+</html>
